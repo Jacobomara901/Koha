@@ -591,8 +591,9 @@ sub _gen_text {
 }
 
 sub alt_rand {    #Alternative randomizer
-    my ($max)  = @_;
-    my $random = Bytes::Random::Secure->new( NonBlocking => 1 );
+    my ($max) = @_;
+    state %random_for_pid;
+    my $random = $random_for_pid{$$} //= Bytes::Random::Secure->new( NonBlocking => 1 );
     my $r      = $random->irand / 2**32;
     return int( $r * $max );
 }
