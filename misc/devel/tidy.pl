@@ -9,6 +9,7 @@ use IPC::Cmd     qw( run );
 use Parallel::ForkManager;
 
 use Koha::Devel::Files;
+use Koha::Devel::Prettier qw( revert_prettier_substitutions );
 
 my ( $perl_files, $js_files, $tt_files, $nproc, $no_write, $silent, $help );
 
@@ -164,15 +165,7 @@ sub tidy_tt {
             run( command => sprintf( q{yarn --silent run prettier --write %s}, $file ) );
 
         if ($success) {
-
-            # Revert the substitutions done by the prettier plugin
-            my $content = read_file($file);
-            $content =~ s#<!--</head>-->#</head>#g;
-            $content =~ s#<!--<body(.*)-->#<body$1#g;
-            $content =~ s#<!--</body>-->#</body>#g;
-            $content =~ s#\n*( *)(<script\b[^>]*>)\n*#\n$1$2\n#g;
-            $content =~ s#\n*( *)</script>\n*#\n$1</script>\n#g;
-            $content =~ s#(\[%\s*SWITCH[^\]]*\]\n)\n#$1#g;
+            my $content = revert_prettier_substitutions( scalar read_file($file) );
 
             unless ($content) {
                 return (
