@@ -16,47 +16,78 @@
 # along with Koha; if not, see <https://www.gnu.org/licenses>.
 
 use Modern::Perl;
-use threads;    # used for parallel
-use File::Slurp qw( read_file );
+use File::Copy  qw( copy );
+use File::Slurp qw( read_file write_file );
+use File::Temp;
 use Test::More;
 use Test::NoWarnings;
-use Test::Strict;
 use Parallel::ForkManager;
 use Sys::CPU;
 
 use Koha::Devel::Files;
+use Koha::Devel::Prettier qw( revert_prettier_substitutions );
 
 my $dev_files = Koha::Devel::Files->new( { context => 'tidy' } );
 my @tt_files  = $dev_files->ls_tt_files;
 
-$Test::Strict::TEST_STRICT = 0;
-
-my $ncpu;
-if ( $ENV{KOHA_PROVE_CPUS} ) {
-    $ncpu = $ENV{KOHA_PROVE_CPUS};
-} else {
-    $ncpu = Sys::CPU::cpu_count();
-}
-
-my $pm = Parallel::ForkManager->new($ncpu);
-$pm->set_waitpid_blocking_sleep(0);
+my $ncpu = $ENV{KOHA_PROVE_CPUS} || Sys::CPU::cpu_count();
 
 plan tests => scalar(@tt_files) + 1;
 
-foreach my $filepath (@tt_files) {
-    $pm->start and next;
+my @batches;
+push @{ $batches[ $_ % $ncpu ] }, $tt_files[$_] for 0 .. $#tt_files;
 
-    if ( !-s $filepath ) {
-
-        # Do not tidy empty files
-        ok(1);
-    } else {
-        my $tidy    = qx{perl misc/devel/tidy.pl --silent --no-write $filepath};
-        my $content = read_file $filepath;
-        ok( $content eq $tidy, "$filepath should be kept tidy" );
+my %is_tidy;
+my $pm = Parallel::ForkManager->new($ncpu);
+$pm->set_waitpid_blocking_sleep(0);
+$pm->run_on_finish(
+    sub {
+        my ( $pid, $exit_code, $ident, $exit_signal, $core_dump, $results ) = @_;
+        return unless $results;
+        %is_tidy = ( %is_tidy, %$results );
     }
+);
 
-    $pm->finish;
+foreach my $batch (@batches) {
+    $pm->start and next;
+    $pm->finish( 0, check_batch(@$batch) || check_one_by_one(@$batch) );
 }
 
 $pm->wait_all_children;
+
+ok( $is_tidy{$_}, "$_ should be kept tidy" ) for @tt_files;
+
+sub check_batch {
+    my (@files) = @_;
+
+    my $dir     = File::Temp->newdir( 'tt_tidy_XXXXXX', DIR => '.' );
+    my %results = map { $_ => 1 } @files;
+    my %copies;
+    foreach my $file ( grep { -s $_ } @files ) {
+        $copies{$file} = sprintf '%s/%s.tt', $dir, scalar keys %copies;
+        copy( $file, $copies{$file} ) or die "Cannot copy $file: $!";
+    }
+    return \%results unless %copies;
+
+    for my $pass ( 1 .. 2 ) {
+        my $paths = join ' ', values %copies;
+        qx{yarn --silent run prettier --write $paths 2>&1};
+        return if $?;
+
+        write_file( $_, revert_prettier_substitutions( scalar read_file($_) ) ) for values %copies;
+    }
+
+    $results{$_} = read_file($_) eq read_file( $copies{$_} ) ? 1 : 0 for keys %copies;
+    return \%results;
+}
+
+sub check_one_by_one {
+    my (@files) = @_;
+
+    my %results;
+    foreach my $file (@files) {
+        my $tidy = -s $file ? qx{perl misc/devel/tidy.pl --silent --no-write $file} : '';
+        $results{$file} = read_file($file) eq $tidy ? 1 : 0;
+    }
+    return \%results;
+}
