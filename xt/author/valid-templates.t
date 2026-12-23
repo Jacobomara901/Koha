@@ -74,6 +74,7 @@ if ( $ENV{KOHA_PROVE_CPUS} ) {
 }
 
 my $pm = Parallel::ForkManager->new($ncpu);
+$pm->set_waitpid_blocking_sleep(0);
 
 # Tests
 foreach my $theme (@themes) {

@@ -85,6 +85,7 @@ if ( $no_write && !@files ) {
 
 my $nb_files = scalar @files;
 my $pm       = Parallel::ForkManager->new($nproc);
+$pm->set_waitpid_blocking_sleep(0);
 my @errors;
 $pm->run_on_finish(
     sub {
