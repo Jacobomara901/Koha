@@ -1576,10 +1576,6 @@ Returns true if a fee should be charged in not_always mode.
 sub _should_charge_not_always_mode {
     my ($self) = @_;
 
-    # First check if we have a calculated fee > 0
-    my $potential_fee = $self->calculate_hold_fee();
-    return 0 unless $potential_fee > 0;
-
     # Apply not_always logic:
     # - If items are available (not issued) → No fee
     # - If all items issued AND no other holds → No fee
@@ -1594,6 +1590,9 @@ sub _should_charge_not_always_mode {
         # Items are available, no fee needed
         return 0;
     }
+
+    my $potential_fee = $self->calculate_hold_fee();
+    return 0 unless $potential_fee > 0;
 
     # All items are issued, check for other holds
     my $other_holds = Koha::Holds->search(
