@@ -69,6 +69,7 @@ for my $staff_theme (@staff_themes) {
     my $staff_icons;    # hashref of filenames to sizes
     my $staff_icon_directory = "$staff_dir/$staff_theme/img/itemtypeimg";
     my $staff_wanted         = sub {
+        return unless -f $_;
         my $file = $File::Find::name;
         $file =~ s/^$staff_icon_directory//;
         $staff_icons->{$file} = -s $_;
@@ -81,6 +82,7 @@ for my $staff_theme (@staff_themes) {
         my $opac_icons;                       # hashref of filenames to sizes
         my $opac_icon_directory = "$opac_dir/$opac_theme/itemtypeimg";
         my $opac_wanted         = sub {
+            return unless -f $_;
             my $file = $File::Find::name;
             $file =~ s/^$opac_icon_directory//;
             $opac_icons->{$file} = -s $_;
