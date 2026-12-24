@@ -20,6 +20,7 @@ use Modern::Perl;
 use Test::NoWarnings;
 use Test::More tests => 2;
 use Test::Mojo;
+use File::Temp;
 use t::lib::TestBuilder;
 use t::lib::Mocks;
 
@@ -40,7 +41,9 @@ my $db_host   = $context->config("hostname");
 my $db_port   = $context->config("port") || '';
 my $db_user   = $context->config("user");
 my $db_passwd = $context->config("pass");
-`mysqldump --add-drop-table -u $db_user --password="$db_passwd" -h $db_host -P $db_port $db_name > dumpfile.sql`;
+
+my $dump_file = File::Temp->new;
+`mysqldump --add-drop-table -u $db_user --password="$db_passwd" -h $db_host -P $db_port $db_name > $dump_file`;
 
 my $t       = Test::Mojo->new();
 my $schema  = Koha::Database->new->schema;
@@ -115,5 +118,4 @@ subtest 'open redirection vulnerabilities in tracklinks' => sub {
     $t->get_ok( $opac . $good_itemnumber )->status_is( 302, "302 for itemnumber with matching URI" );
 };
 
-`mysql -u $db_user --password="$db_passwd" -h $db_host -P $db_port --database="$db_name" < dumpfile.sql`;
-`rm dumpfile.sql`;
+`mysql -u $db_user --password="$db_passwd" -h $db_host -P $db_port --database="$db_name" < $dump_file`;
