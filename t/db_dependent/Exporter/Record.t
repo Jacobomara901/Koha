@@ -27,6 +27,7 @@ use MARC::File::USMARC;
 use MARC::File::XML;
 use MARC::Batch;
 use File::Slurp;
+use File::Temp qw( tempdir );
 use Encode;
 
 use C4::Biblio qw( AddBiblio );
@@ -105,6 +106,8 @@ my $bad_item = $builder->build(
     }
 );
 
+my $export_dir = tempdir( CLEANUP => 1 );
+
 subtest 'export csv' => sub {
     plan tests => 3;
     my $csv_content = "Title=$title_field_tag\$a|Barcode=$item_field_tag\$$barcode_subfield_code";
@@ -113,7 +116,7 @@ subtest 'export csv' => sub {
         {}, "TEST_PROFILE_Records.t", "my useless desc", $csv_content, '|', ';', ',', 'utf8', 'marc'
     );
     my $csv_profile_id     = $dbh->last_insert_id( undef, undef, 'export_format', undef );
-    my $generated_csv_file = '/tmp/test_export_1.csv';
+    my $generated_csv_file = "$export_dir/test_export_1.csv";
 
     # Get all item infos
     warning_like {
@@ -136,7 +139,7 @@ EOF
     my $generated_csv_content = read_file($generated_csv_file);
     is( $generated_csv_content, $expected_csv, "Export CSV: All item's infos should have been retrieved" );
 
-    $generated_csv_file = '/tmp/test_export.csv';
+    $generated_csv_file = "$export_dir/test_export.csv";
 
     # Get only 1 item info
     Koha::Exporter::Record::export(
@@ -160,7 +163,7 @@ EOF
 
 subtest 'export xml' => sub {
     plan tests => 3;
-    my $generated_xml_file = '/tmp/test_export.xml';
+    my $generated_xml_file = "$export_dir/test_export.xml";
     warning_like {
         Koha::Exporter::Record::export(
             {
@@ -194,7 +197,7 @@ subtest 'export xml' => sub {
 
 subtest 'export iso2709' => sub {
     plan tests => 3;
-    my $generated_mrc_file = '/tmp/test_export.mrc';
+    my $generated_mrc_file = "$export_dir/test_export.mrc";
 
     # Get all item infos
     warning_like {
