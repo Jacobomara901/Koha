@@ -21,6 +21,7 @@ use File::Path qw(make_path remove_tree);
 
 use File::Basename;
 use File::Path qw(make_path remove_tree);
+use File::Temp qw( tempdir );
 
 use Koha::Database;
 use t::lib::Mocks;
@@ -65,12 +66,13 @@ subtest 'installed_backends() tests' => sub {
     );
 
     # Install a dir backend
-    my $dir_backend = '/tmp/ill_backend_test/Old_Backend';
+    my $backend_dir = tempdir( CLEANUP => 1 );
+    my $dir_backend = "$backend_dir/Old_Backend";
     my $ill_config  = Test::MockModule->new('Koha::ILL::Request::Config');
     $ill_config->mock(
         'backend_dir',
         sub {
-            return '/tmp/ill_backend_test';
+            return $backend_dir;
         }
     );
     make_path($dir_backend);
