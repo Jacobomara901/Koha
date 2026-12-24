@@ -60,7 +60,7 @@ ok( $is_tidy{$_}, "$_ should be kept tidy" ) for @tt_files;
 sub check_batch {
     my (@files) = @_;
 
-    my $dir     = File::Temp->newdir( 'tt_tidy_XXXXXX', DIR => '.' );
+    my $dir     = File::Temp->newdir;
     my %results = map { $_ => 1 } @files;
     my %copies;
     foreach my $file ( grep { -s $_ } @files ) {
@@ -71,7 +71,7 @@ sub check_batch {
 
     for my $pass ( 1 .. 2 ) {
         my $paths = join ' ', values %copies;
-        qx{yarn --silent run prettier --write $paths 2>&1};
+        qx{yarn --silent run prettier --config .prettierrc.js --write $paths 2>&1};
         return if $?;
 
         write_file( $_, revert_prettier_substitutions( scalar read_file($_) ) ) for values %copies;
