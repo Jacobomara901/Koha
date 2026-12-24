@@ -22,7 +22,8 @@ use Test::Exception;
 use Test::NoWarnings;
 use Test::Warn;
 use Test::MockModule;
-use JSON qw( decode_json );
+use File::Temp qw( tempdir );
+use JSON       qw( decode_json );
 
 use Net::SFTP::Foreign::Attributes;
 
@@ -41,9 +42,8 @@ subtest 'scalar context and mutually exclusive authentication tests' => sub {
     $schema->storage->txn_begin;
 
     # Setup mock upload path for key file operations
-    my $path = '/tmp/kohadev_test';
+    my $path = tempdir( CLEANUP => 1 );
     t::lib::Mocks::mock_config( 'upload_path', $path );
-    mkdir $path if !-d $path;
 
     # Mock Net::SFTP::Foreign to capture constructor parameters
     my %sftp_new_params;
@@ -183,9 +183,8 @@ subtest '_write_key_file() tests' => sub {
     $transport->set( { key_file => '321test' } )->store();
     $transport->discard_changes;
 
-    my $path = '/tmp/kohadev_test';
+    my $path = tempdir( CLEANUP => 1 );
     t::lib::Mocks::mock_config( 'upload_path', $path );
-    mkdir $path if !-d $path;
 
     my $first_test = $transport->_write_key_file;
 
