@@ -23,6 +23,7 @@ use File::Path     qw( rmtree );
 use JSON           qw( decode_json );
 use C4::ImportBatch;
 use Koha::BackgroundJobs;
+use Koha::Database;
 use Koha::Token;
 
 =head1 NAME
@@ -233,11 +234,51 @@ sub load_records_ui {
     $agent->field( 'framework', '' );
     $agent->click_ok( 'mainformsubmit', "imported records into catalog" );
 
-    # wait enough time for the indexer
-    sleep 10;
+    my $commit_job = Koha::BackgroundJobs->search( { type => 'marc_import_commit_batch' } )->last;
+    $self->wait_for( sub { $commit_job->discard_changes->status eq 'finished' } );
+    $self->wait_for_indexer if defined $self->{indexer_pid};
 
     return $import_batch_id;
 
+}
+
+=head2 wait_for
+
+    $mock_zebra->wait_for( sub { $job->discard_changes->status eq 'finished' } );
+
+Calls the given sub every second until it returns true, for 60 seconds at most.
+Returns true if the condition was met.
+
+=cut
+
+sub wait_for {
+    my ( $self, $condition ) = @_;
+
+    for ( 1 .. 60 ) {
+        return 1 if $condition->();
+        sleep(1);
+    }
+
+    return 0;
+}
+
+=head2 wait_for_indexer
+
+    $mock_zebra->wait_for_indexer;
+
+Waits until the indexer has processed the whole zebraqueue.
+
+The indexer flags the entries as done just before it updates the index,
+so this leaves it some time to finish.
+
+=cut
+
+sub wait_for_indexer {
+    my ($self) = @_;
+
+    my $zebraqueue = Koha::Database->new->schema->resultset('Zebraqueue');
+    $self->wait_for( sub { !$zebraqueue->search( { done => 0 } )->count } );
+    sleep(2);
 }
 
 =head2 clean_records
