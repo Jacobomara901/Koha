@@ -7,6 +7,7 @@ use Test::More tests => 4;
 use Test::MockObject;
 use t::lib::Mocks;
 
+use IO::Socket::INET;
 use ZOOM;
 
 BEGIN {
@@ -15,6 +16,8 @@ BEGIN {
 }
 
 our $child;
+
+my $port = IO::Socket::INET->new( Listen => 1, LocalAddr => '127.0.0.1' )->sockport;
 
 subtest 'test_search' => sub {
 
@@ -98,7 +101,7 @@ subtest 'test_search' => sub {
 
     $child = fork();
     if ( $child == 0 ) {
-        my @yaz_options = ('@:42111');
+        my @yaz_options = ( '@:' . $port );
         my $z           = Koha::Z3950Responder->new(
             {
                 config_dir  => '',
@@ -118,7 +121,7 @@ subtest 'test_search' => sub {
     my $Zconn = ZOOM::Connection->create($o);
     ok( $Zconn, 'ZOOM connection created' );
 
-    $Zconn->connect( '127.0.0.1:42111', 0 );
+    $Zconn->connect( "127.0.0.1:$port", 0 );
     is( $Zconn->errcode(), 0, 'Connection is successful: ' . $Zconn->errmsg() );
 
     my $rs = $Zconn->search_pqf('@and @attr 1=1 author @attr 1=4 title');

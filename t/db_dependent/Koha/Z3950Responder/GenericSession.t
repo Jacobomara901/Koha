@@ -10,7 +10,10 @@ use t::lib::Mocks;
 
 use File::Basename;
 use File::Copy;
-use FindBin qw($Bin);
+use File::Slurp qw( read_file write_file );
+use File::Temp  qw( tempdir );
+use FindBin     qw($Bin);
+use IO::Socket::INET;
 use XML::LibXML;
 use YAML::XS;
 use ZOOM;
@@ -21,6 +24,8 @@ BEGIN {
 }
 
 our $child;
+
+my $port = IO::Socket::INET->new( Listen => 1, LocalAddr => '127.0.0.1' )->sockport;
 
 subtest 'test_search' => sub {
 
@@ -93,10 +98,13 @@ subtest 'test_search' => sub {
         }
     );
 
+    my $config_dir = tempdir( CLEANUP => 1 ) . '/';
+    copy( "$Bin/pqf.properties", $config_dir );
+    write_file( $config_dir . 'config.xml', read_file("$Bin/config.xml") =~ s/42111/$port/r );
+
     $child = fork();
     if ( $child == 0 ) {
-        my $config_dir = $Bin . '/';
-        my $z          = Koha::Z3950Responder->new( { config_dir => $config_dir } );
+        my $z = Koha::Z3950Responder->new( { config_dir => $config_dir } );
         $z->start();
         exit;
     }
@@ -111,7 +119,7 @@ subtest 'test_search' => sub {
     my $Zconn = ZOOM::Connection->create($o);
     ok( $Zconn, 'ZOOM connection created' );
 
-    $Zconn->connect( 'localhost:42111', 0 );
+    $Zconn->connect( "localhost:$port", 0 );
     is( $Zconn->errcode(), 0, 'Connection is successful: ' . $Zconn->errmsg() );
 
     my $rs = $Zconn->search_pqf('@and @attr 1=1 @attr 4=1 author @or @attr 1=4 title(s) @attr 1=4 speciäl');
@@ -131,7 +139,7 @@ subtest 'test_search' => sub {
     is( $Zconn->errcode(), 0, 'Search is successful: ' . $Zconn->errmsg() );
 
     # SRU protocol tests
-    my $base    = 'http://localhost:42111';
+    my $base    = "http://localhost:$port";
     my $ns      = 'http://www.loc.gov/zing/srw/';
     my $marc_ns = 'http://www.loc.gov/MARC21/slim';
     my $agent   = Test::WWW::Mechanize->new( autocheck => 1 );
